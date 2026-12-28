@@ -619,6 +619,13 @@ USB host hubs (multi-level) with a FIFO split (set in `usb_host_task.c`) that fi
 1024-byte interrupt-OUT and 512-byte interrupt-IN packets, WebSocket support, 40 lwIP sockets for the docks, 64 Ethernet
 receive buffers with the receive path in IRAM, and ESP-Hosted over SDIO to the C6.
 
+**USB channel starts** (`components/usbdeck/usb_frame_guard.c`, linked with `-Wl,--wrap=usb_dwc_hal_chan_activate`).
+The ESP32-P4's USB host core hangs an interrupt channel enabled within about 100 ns of its read of the periodic frame
+list at a microframe boundary: nothing is sent and the channel can't be halted, so the deck stops taking data until
+the box resets the USB port. Every start of an interrupt or isochronous channel at high speed therefore waits out the
+last 10 µs and first 5 µs of a microframe (at most ~15 µs, never more than 30 µs). The comment in the file has the
+measurements.
+
 **Broadcast on Ethernet** (`components/netmgr/rxfilter.h`, `storm.h`, and a patched ESP-IDF Ethernet driver in
 `components/esp_eth`, see its `COMPANION_DOCK.md`). The box checks each received frame's header right in the
 network chip's receive buffer, before it is copied anywhere, and gives the broadcast and multicast it has no use for
@@ -1047,7 +1054,8 @@ components/c6fw/          keeps the C6 on the ESP-Hosted firmware the image carr
 components/discovery/     mDNS: announce the box, browse Companion, pick and pin one (select.c, pure)
 components/satproto/      Satellite API line codec, base64, line assembly, session state machine (pure)
 components/satclient/     the TCP connection to Companion: handshake, ping, reconnect (satclient_logic.c: wait rule, pure)
-components/usbdeck/       USB host with hubs, raw HID decks, OUT/IN gate, bus reset, quarantine (usbdeck_policy.c, pure)
+components/usbdeck/       USB host with hubs, raw HID decks, OUT/IN gate, bus reset, quarantine (usbdeck_policy.c, pure),
+                          the microframe-boundary guard on channel starts (usb_frame_guard.c)
 components/deckmodel/     the model table (PID -> geometry, image format, extras) and layout manifests
 components/deckproto/     Stream Deck HID reports: images, features, input, report parser (pure)
 components/imgproc/       rotate/flip, BMP packing, the P4's hardware JPEG encoder
